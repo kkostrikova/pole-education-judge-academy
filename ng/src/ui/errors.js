@@ -9,6 +9,7 @@ const BY_MESSAGE = [
   [/performance is not confirmed/i, 'Виступ ще не підтверджено.'],
   [/comment required/i, 'Для цього штрафу потрібен коментар.'],
   [/missing score/i, 'Не всі критерії оцінено.'],
+  [/judge name required/i, 'Оберіть угорі, хто судить, і надішліть ще раз.'],
 ];
 
 const BY_CODE = {

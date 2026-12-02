@@ -42,6 +42,7 @@ export function makeApi(sb) {
     sendFeedback: (message, page) => q(sb.rpc('send_feedback', { p_message: message, p_page: page })),
     activity: () => q(sb.rpc('activity_report')),
     feedback: () => q(sb.from('feedback').select('*').order('at', { ascending: false }).limit(200)),
+    judges: (tournamentId) => q(sb.from('judges').select('*').eq('tournament_id', tournamentId).order('sort_order').order('full_name')),
     upsertPerson: (row) => q(sb.from('people').upsert(row).select().single()),
     subscribe(tables, onChange) {
       const channel = sb.channel(`ng-${Math.random().toString(36).slice(2)}`);

@@ -90,6 +90,27 @@ async function showTournaments() {
       h('span', { class: 'name' }, t.name, h('small', {}, t.starts_on ?? '')), h('span', { class: 'badge' }, TSTATUS[t.status]))))));
 }
 
+// Names judges pick from at the top of a protocol. Saved as a whole list, one name per line.
+function rosterCard(t, judges) {
+  const area = h('textarea', { rows: 6, placeholder: 'Марія Іваненко\nОлена Коваль\n…' }, judges.map(j => j.full_name).join('\n'));
+  return h('details', { class: 'card', open: !judges.length },
+    h('summary', {}, `Склад суддів · ${judges.length}`),
+    h('p', { class: 'muted' }, 'Одне імʼя в рядку. Хто сідає за протокол, обирає своє імʼя зі списку угорі; воно записується в кожен протокол.'),
+    area,
+    h('button', { class: 'primary', onclick: () => run(async () => {
+      const names = [...new Set(area.value.split(/\r?\n/).map(n => n.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+      const keep = new Set(names);
+      for (const j of judges) if (!keep.has(j.full_name)) await api.remove('judges', j.id);
+      const have = new Map(judges.map(j => [j.full_name, j]));
+      for (const [i, name] of names.entries()) {
+        if (have.has(name)) { if (have.get(name).sort_order !== i) await api.update('judges', have.get(name).id, { sort_order: i }); }
+        else await api.insert('judges', { tournament_id: t.id, full_name: name, sort_order: i });
+      }
+      toast(`Збережено: ${names.length}`);
+      await showTournament(t);
+    }) }, 'Зберегти склад'));
+}
+
 async function showTournament(t) {
   st.tournament = t;
   st.category = null;
@@ -98,6 +119,7 @@ async function showTournament(t) {
     h('label', { class: 'card' }, 'Статус турніру',
       h('select', { onchange: (e) => run(async () => { st.tournament = await api.update('tournaments', t.id, { status: e.target.value }); }) },
         options(TSTATUS, t.status))),
+    rosterCard(t, await api.judges(t.id)),
     h('h2', {}, 'Категорії'),
     h('form', {
       class: 'grid-form card',
