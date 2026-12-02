@@ -16,6 +16,7 @@ export function makeApi(sb) {
     },
     person: (email) => q(sb.from('people').select('*').eq('email', email).maybeSingle()),
     people: () => q(sb.from('people').select('*').order('full_name').order('email')),
+    allSeats: () => q(sb.from('panel_seats').select('*, categories(*, tournaments(*))')),
     mySeats: (email) => q(sb.from('panel_seats').select('*, categories(*, tournaments(*))').eq('email', email)),
     tournaments: () => q(sb.from('tournaments').select('*').order('starts_on', { ascending: false, nullsFirst: true })),
     allCategories: () => q(sb.from('categories').select('*, tournaments(*)').order('sort_order').order('name')),

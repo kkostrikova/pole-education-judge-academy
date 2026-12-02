@@ -56,7 +56,8 @@ function statusOf(perf) {
 function showSeats() {
   st.view = 'seats';
   mount(app,
-    h('h1', {}, 'Мої категорії'),
+    h('h1', {}, st.isAdmin ? 'Усі місця суддів' : 'Мої категорії'),
+    st.isAdmin ? h('p', { class: 'muted' }, 'Ви організатор: тут усі місця суддів. Оцінки, які ви поставите, підуть у протокол цього місця.') : null,
     st.seats.length
       ? groupedList({
         items: st.seats, categoryOf: seat => seat.categories, storageKey: 'ng-judge-group',
@@ -65,7 +66,7 @@ function showSeats() {
           return h('button', { class: 'perf', onclick: () => openSeat(seat) },
             h('span', { class: 'name' }, c.name,
               h('small', {}, `${c.tournaments.name} · ${APPARATUS_LABELS[c.apparatus]} · ${[c.age_group, c.level].filter(Boolean).join(' · ')}`)),
-            h('span', { class: 'badge' }, `${PANEL_LABELS[seat.panel]} · №${seat.seat_no}`));
+            h('span', { class: 'badge' }, `${PANEL_LABELS[seat.panel]} · №${seat.seat_no}${st.isAdmin ? ` · ${st.names.get(seat.email) ?? seat.email}` : ''}`));
         },
       })
       : h('p', { class: 'card' }, 'Вас ще не призначено в жодну панель. Зверніться до організатора.'));
@@ -167,7 +168,12 @@ async function refresh() {
   api.subscribe(['score_sheets', 'performances'], () => refresh());
   const start = async () => {
     try {
-      st.seats = (await api.mySeats(email)).filter(s => s.panel !== 'head');
+      const [person, people] = await Promise.all([api.person(email), api.people()]);
+      st.isAdmin = Boolean(person?.is_admin);
+      st.names = new Map(people.map(x => [x.email, x.full_name || x.email]));
+      // The organizer sees every seat, not only her own: to try each role, or to stand in for a device on the day.
+      st.seats = (await (st.isAdmin ? api.allSeats() : api.mySeats(email))).filter(s => s.panel !== 'head');
+      st.seats.sort((a, b) => a.categories.sort_order - b.categories.sort_order || a.panel.localeCompare(b.panel) || a.seat_no - b.seat_no);
     } catch { mount(app, retryCard(start)); return; }
     if (st.seats.length === 1) await openSeat(st.seats[0]);
     else showSeats();

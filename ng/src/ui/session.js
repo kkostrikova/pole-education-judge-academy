@@ -50,7 +50,7 @@ export async function showNav(api, email, current, doc = document) {
   try { [person, seats] = await Promise.all([api.person(email), api.mySeats(email)]); } catch { return; }
   const admin = Boolean(person?.is_admin);
   const sections = [
-    seats.some(s => s.panel !== 'head') && ['judge', 'judge.html', 'Мої протоколи'],
+    (admin || seats.some(s => s.panel !== 'head')) && ['judge', 'judge.html', 'Мої протоколи'],
     (admin || seats.some(s => s.panel === 'head')) && ['head', 'head.html', 'Head Judge'],
     admin && ['admin', 'admin.html', 'Організатор'],
   ].filter(Boolean);
