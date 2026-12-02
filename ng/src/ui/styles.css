@@ -56,6 +56,8 @@ button.role small { font-weight: 500; font-size: 13px; color: var(--muted); }
 button.role.is-mine { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 button.role.is-mine small { color: var(--accent-ink); }
 button.role:disabled { background: #eee6df; opacity: 1; color: #8b7d84; }
+.home-btn { font-weight: 800; border: 2px solid var(--accent); color: var(--accent); background: #fff; }
+.home-btn:only-child { margin-bottom: 8px; }
 .tabs.groups button { font-weight: 700; min-height: var(--tap); padding: 8px 18px; }
 .perf-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .perf { width: 100%; justify-content: flex-start; text-align: left; }

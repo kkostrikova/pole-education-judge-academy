@@ -93,6 +93,9 @@ async function openRole(kind, role) {
   showSeats();
 }
 
+const toRoles = async () => { try { await loadClaims(); } catch { /* show what we have */ } showRoles(); };
+const homeButton = () => h('button', { type: 'button', class: 'home-btn', onclick: toRoles }, '⌂ Вибір протоколу');
+
 function showRoles() {
   st.view = 'roles';
   st.role = null;
@@ -124,7 +127,7 @@ function showSeats() {
   st.view = 'seats';
   const label = ROLES[st.role.kind].find(r => sameRole(r, st.role))?.label ?? '';
   mount(app,
-    h('button', { class: 'link', onclick: async () => { await loadClaims(); showRoles(); } }, '← Обрати інший протокол'),
+    homeButton(),
     h('h1', {}, label),
     h('p', { class: 'muted' }, `${st.tournament.name} · категорій: ${st.seats.length}`),
     st.seats.length
@@ -160,7 +163,7 @@ function showList() {
   const c = st.seat.categories;
   const done = st.perfs.filter(p => isLocked(statusOf(p))).length;
   mount(app,
-    h('button', { class: 'link', onclick: () => (st.role ? showSeats() : showRoles()) }, '← Категорії'),
+    h('div', { class: 'tabs no-print' }, homeButton(), st.role ? h('button', { type: 'button', onclick: showSeats }, '← Категорії') : null),
     h('h1', {}, c.name),
     h('p', { class: 'muted' }, `${PANEL_LABELS[st.seat.panel]} · суддя №${st.seat.seat_no} · оцінено ${done} з ${st.perfs.length}`),
     h('ol', { class: 'perf-list' }, st.perfs.map(p => {
@@ -187,6 +190,7 @@ function openPerf(perf) {
   };
   mount(app,
     h('div', { class: 'tabs no-print' },
+      homeButton(),
       h('button', { onclick: showList }, '← Список'),
       idx > 0 ? h('button', { onclick: () => openPerf(st.perfs[idx - 1]) }, '‹ Попередній') : null,
       idx < st.perfs.length - 1 ? h('button', { onclick: () => openPerf(st.perfs[idx + 1]) }, 'Наступний ›') : null),
