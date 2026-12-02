@@ -47,11 +47,12 @@ export async function showNameEditor(api, email, doc = document) {
 export async function showNav(api, email, current, doc = document) {
   const bar = doc.querySelector('.topbar');
   let person; let seats;
-  try { [person, seats] = await Promise.all([api.person(email), api.mySeats(email)]); } catch { return; }
+  let claims = [];
+  try { [person, seats, claims] = await Promise.all([api.person(email), api.mySeats(email), api.myClaims ? api.myClaims(email) : []]); } catch { return; }
   const admin = Boolean(person?.is_admin);
   const sections = [
-    (admin || seats.some(s => s.panel !== 'head')) && ['judge', 'judge.html', 'Мої протоколи'],
-    (admin || seats.some(s => s.panel === 'head')) && ['head', 'head.html', 'Head Judge'],
+    Boolean(person) && ['judge', 'judge.html', 'Судити'],
+    (admin || seats.some(s => s.panel === 'head') || claims.some(c => c.panel === 'head')) && ['head', 'head.html', 'Head Judge'],
     admin && ['admin', 'admin.html', 'Організатор'],
   ].filter(Boolean);
   if (!bar || sections.length < 2) return;

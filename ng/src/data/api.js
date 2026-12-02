@@ -17,6 +17,15 @@ export function makeApi(sb) {
     person: (email) => q(sb.from('people').select('*').eq('email', email).maybeSingle()),
     people: () => q(sb.from('people').select('*').order('full_name').order('email')),
     allSeats: () => q(sb.from('panel_seats').select('*, categories(*, tournaments(*))')),
+    roleSeats: (tournamentId, kind, panel, seatNo) => q(sb.from('panel_seats')
+      .select('*, categories!inner(*, tournaments(*))')
+      .eq('panel', panel).eq('seat_no', seatNo).eq('categories.tournament_id', tournamentId).eq('categories.kind', kind)),
+    claims: (tournamentId) => q(sb.from('role_claims').select('*').eq('tournament_id', tournamentId)),
+    myClaims: (email) => q(sb.from('role_claims').select('*').eq('email', email)),
+    claimRole: (tournamentId, kind, panel, seatNo, name) =>
+      q(sb.rpc('claim_role', { p_tournament: tournamentId, p_kind: kind, p_panel: panel, p_seat_no: seatNo, p_name: name })),
+    releaseRole: (tournamentId, kind, panel = null, seatNo = null) =>
+      q(sb.rpc('release_role', { p_tournament: tournamentId, p_kind: kind, p_panel: panel, p_seat_no: seatNo })),
     mySeats: (email) => q(sb.from('panel_seats').select('*, categories(*, tournaments(*))').eq('email', email)),
     tournaments: () => q(sb.from('tournaments').select('*').order('starts_on', { ascending: false, nullsFirst: true })),
     allCategories: () => q(sb.from('categories').select('*, tournaments(*)').order('sort_order').order('name')),
