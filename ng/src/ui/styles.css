@@ -49,6 +49,13 @@ button:disabled { opacity: .55; cursor: default; }
 .judge-picker select { min-height: var(--tap); font-size: 17px; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--accent); background: #fff; color: var(--ink); max-width: 100%; }
 .judge-picker.missing select { border-color: var(--bad); }
 .tabs.tournaments button { font-weight: 800; min-height: var(--tap); padding: 8px 18px; border-width: 2px; }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.role-cell { display: grid; gap: 2px; }
+button.role { min-height: 72px; display: grid; gap: 4px; text-align: left; padding: 12px 14px; font-weight: 800; font-size: 17px; border: 2px solid var(--line); background: #fff; }
+button.role small { font-weight: 500; font-size: 13px; color: var(--muted); }
+button.role.is-mine { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+button.role.is-mine small { color: var(--accent-ink); }
+button.role:disabled { background: #eee6df; opacity: 1; color: #8b7d84; }
 .tabs.groups button { font-weight: 700; min-height: var(--tap); padding: 8px 18px; }
 .perf-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .perf { width: 100%; justify-content: flex-start; text-align: left; }

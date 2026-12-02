@@ -276,10 +276,21 @@ function showRanking() {
   api.subscribe(['score_sheets', 'performances', 'performance_results'], () => scheduleReload());
   const start = async () => {
     try {
-      const [person, seats] = await Promise.all([api.person(st.email), api.mySeats(st.email)]);
-      st.categories = person?.is_admin
-        ? await api.allCategories()
-        : seats.filter(s => s.panel === 'head').map(s => s.categories);
+      const [person, seats, claims] = await Promise.all([api.person(st.email), api.mySeats(st.email), api.myClaims(st.email)]);
+      const heads = claims.filter(c => c.panel === 'head');
+      if (person?.is_admin) st.categories = await api.allCategories();
+      else {
+        const fromSeats = seats.filter(s => s.panel === 'head').map(s => s.categories);
+        const fromClaims = heads.length
+          ? (await api.allCategories()).filter(c => heads.some(hc => hc.tournament_id === c.tournament_id && hc.kind === c.kind))
+          : [];
+        const byId = new Map([...fromSeats, ...fromClaims].map(c => [c.id, c]));
+        st.categories = [...byId.values()];
+      }
+      const onlyT = new URLSearchParams(location.search).get('tournament');
+      if (onlyT && st.categories.some(c => c.tournament_id === onlyT)) {
+        try { localStorage.setItem('ng-head-group:tournament', onlyT); } catch { /* not remembered */ }
+      }
     } catch { mount(app, retryCard(start)); return; }
     const wanted = new URLSearchParams(location.search).get('category');
     const initial = st.categories.find(c => c.id === wanted) ?? (st.categories.length === 1 ? st.categories[0] : null);

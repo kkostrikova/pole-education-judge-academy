@@ -49,7 +49,7 @@ async function roles(email) {
   let person; let seats;
   try { [person, seats] = await Promise.all([api.person(email), api.mySeats(email)]); } catch { mount(app, h('h1', {}, 'New Generation'), retryCard(() => roles(email))); return; }
   const links = [];
-  if (seats.some(s => s.panel !== 'head') || person?.is_admin) links.push(['judge.html', 'Я суддя — мої протоколи']);
+  if (person) links.push(['judge.html', 'Я суддя — обрати протокол']);
   if (seats.some(s => s.panel === 'head') || person?.is_admin) links.push(['head.html', 'Head Judge — контроль і підтвердження']);
   if (person?.is_admin) links.push(['admin.html', 'Організатор — турнір і результати']);
   if (links.length === 1) { location.replace(links[0][0]); return; }
