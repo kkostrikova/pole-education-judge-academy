@@ -2,6 +2,7 @@ import { supabase } from '../data/client.js';
 import { makeApi } from '../data/api.js';
 import { requireSession, signOut, ensureSessionForSync, ensureName, showNameEditor, showNav } from './session.js';
 import { groupedList } from './grouped-list.js';
+import { makeJudgePicker } from './judge-picker.js';
 import { showFeedbackButton, startPresence } from './feedback.js';
 import { h, mount, toast, retryCard } from './dom.js';
 import { uaError } from './errors.js';
@@ -19,6 +20,7 @@ const STATUS = {
 };
 const isLocked = (s) => s === 'queued' || s === 'submitted' || s === 'confirmed' || s === 'dsq';
 
+let picker = null;
 const st = { seats: [], seat: null, perfs: [], sheets: new Map(), view: 'seats', current: null, currentLocked: false };
 
 let queue = null; // created after sign-in: the storage key is per user
@@ -78,6 +80,7 @@ async function loadSeat() {
 
 async function openSeat(seat) {
   st.seat = seat;
+  picker.use(seat.categories.tournament_id);
   try { await loadSeat(); } catch { mount(app, retryCard(() => openSeat(seat))); return; }
   showList();
 }
@@ -123,7 +126,7 @@ function openPerf(perf) {
     s === 'reopened' ? h('p', { class: 'errors' }, 'Head Judge повернув протокол на виправлення.') : null,
     sheetEditor({
       protocol, ctx: { apparatus: c.apparatus }, perf, seatId: st.seat.id,
-      queue, data, locked: st.currentLocked, onSubmitted: goNext,
+      queue, data, locked: st.currentLocked, judge: picker, onSubmitted: goNext,
     }));
   window.scrollTo(0, 0);
 }
@@ -143,6 +146,7 @@ async function refresh() {
   await ensureName(api, email, app);
   showNameEditor(api, email);
   showNav(api, email, 'judge');
+  picker = makeJudgePicker(api);
   showFeedbackButton(api, 'judge');
   startPresence(api);
   queue = createSaveQueue({

@@ -50,7 +50,7 @@ const app = document.getElementById('app');
           seatsSorted.map(seat => {
             const s = sheets.find(x => x.performance_id === p.id && x.seat_id === seat.id);
             return h('div', { class: 'print-block' },
-              h('h3', {}, `${PANEL_LABELS[seat.panel]} · суддя №${seat.seat_no} · ${names.get(seat.email)}`),
+              h('h3', {}, `${PANEL_LABELS[seat.panel]} · суддя №${seat.seat_no} · ${s?.data?.judge || names.get(seat.email)}`),
               s ? sheetTable(getProtocol(protocolKeyFor(seat.panel, cat.apparatus)), s.data, ctx) : h('p', { class: 'muted' }, 'Протокол відсутній'),
               h('p', { class: 'signature' }, `Разом: ${s ? fmt(Number(s.total)) : '—'} · Надіслано: ${when(s?.submitted_at)} · Підпис: ____________________`));
           }));

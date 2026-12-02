@@ -2,6 +2,7 @@ import { supabase } from '../data/client.js';
 import { makeApi } from '../data/api.js';
 import { requireSession, signOut, ensureSessionForSync, ensureName, showNameEditor, showNav } from './session.js';
 import { groupedList } from './grouped-list.js';
+import { makeJudgePicker } from './judge-picker.js';
 import { showFeedbackButton, startPresence } from './feedback.js';
 import { h, mount, fmt, toast, retryCard } from './dom.js';
 import { uaError } from './errors.js';
@@ -23,6 +24,7 @@ const st = {
   names: new Map(), view: 'cats', perf: null, open: new Set(),
 };
 
+let picker = null;
 let queue = null; // created after sign-in: the storage key is per user
 const makeQueue = (email) => createSaveQueue({
   storage: localStorage,
@@ -123,6 +125,7 @@ function showCategories() {
 
 async function openCategory(c) {
   st.cat = c;
+  picker.use(c.tournament_id);
   st.view = 'board';
   if (!(await reload())) { st.cat = null; showCategories(); }
 }
@@ -175,7 +178,7 @@ function panelBlock(perf, panel) {
       const key = `${perf.id}:${seat.id}`;
       return h('div', { class: 'proto-row' },
         h('div', { class: 'counter' },
-          h('strong', {}, `${SHORT[panel]}${seat.seat_no} · ${seatName(seat)}`),
+          h('strong', {}, `${SHORT[panel]}${seat.seat_no} · ${s?.data?.judge || seatName(seat)}`),
           h('span', { class: 'badge' }, s?.status === 'submitted' ? `Надіслано · ${fmt(Number(s.total))}` : s?.status === 'reopened' ? 'Повернено' : s ? 'Чернетка' : 'Немає'),
           s ? h('button', { class: 'link', onclick: () => { st.open.has(key) ? st.open.delete(key) : st.open.add(key); showPerf(perf, { keepScroll: true }); } },
             st.open.has(key) ? 'Сховати протокол' : 'Показати протокол') : null,
@@ -246,7 +249,7 @@ function showPerf(perf, { keepScroll = false } = {}) {
       ? h('section', { class: 'card' }, h('h3', {}, 'Мої штрафи (Head Judge)'),
         sheetEditor({
           protocol: getProtocol('head'), ctx: ctx(), perf, seatId: me.id, queue,
-          data: queued?.data ?? headSheet?.data ?? {}, locked: headLocked, lockedNote: headLockedNote(perf, headSheet, me, queued), onSubmitted: () => reload({ force: true }),
+          data: queued?.data ?? headSheet?.data ?? {}, locked: headLocked, judge: picker, lockedNote: headLockedNote(perf, headSheet, me, queued), onSubmitted: () => reload({ force: true }),
         }))
       : null,
     resultBlock(perf));
@@ -262,6 +265,7 @@ function showRanking() {
   await ensureName(api, st.email, app);
   showNameEditor(api, st.email);
   showNav(api, st.email, 'head');
+  picker = makeJudgePicker(api);
   showFeedbackButton(api, 'head');
   startPresence(api);
   queue = makeQueue(st.email);
