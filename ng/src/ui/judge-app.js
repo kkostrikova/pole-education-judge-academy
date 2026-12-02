@@ -93,7 +93,11 @@ async function openRole(kind, role) {
   showSeats();
 }
 
-const toRoles = async () => { try { await loadClaims(); } catch { /* show what we have */ } showRoles(); };
+const toRoles = () => {
+  showRoles();
+  window.scrollTo(0, 0);
+  loadClaims().then(() => { if (st.view === 'roles') showRoles(); }).catch(() => { /* keep what is shown */ });
+};
 const homeButton = () => h('button', { type: 'button', class: 'home-btn', onclick: toRoles }, '⌂ Вибір протоколу');
 
 function showRoles() {
