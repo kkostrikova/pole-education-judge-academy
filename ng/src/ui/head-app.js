@@ -132,6 +132,7 @@ async function openCategory(c) {
 
 function header(active) {
   return [
+    h('a', { class: 'button home-btn', href: 'judge.html' }, '⌂ Вибір протоколу'),
     st.categories.length > 1 ? h('button', { class: 'link', onclick: showCategories }, '← Категорії') : null,
     h('h1', {}, st.cat.name),
     h('div', { class: 'tabs' },
