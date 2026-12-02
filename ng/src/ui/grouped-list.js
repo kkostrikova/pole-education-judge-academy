@@ -6,10 +6,20 @@ const SPORT_GROUPS = [
   ['silks', 'Aerial Silk Sport'],
   ['hoop', 'Aerial Hoop Sport'],
 ];
-const ORDER = [...SPORT_GROUPS.map(([key]) => key), 'art'];
+const ART_GROUPS = [
+  ['art-pole', 'Pole Art'],
+  ['art-silks', 'Silk Art'],
+  ['art-hoop', 'Hoop Art'],
+  ['art-hammock', 'Hammock Art'],
+  ['art-original', 'Original Genre'],
+];
+const ORDER = [...SPORT_GROUPS, ...ART_GROUPS].map(([key]) => key);
 
 export function categoryGroup(category) {
-  if (category.kind === 'art') return { key: 'art', label: 'Art' };
+  if (category.kind === 'art') {
+    const key = `art-${category.apparatus}`;
+    return { key, label: ART_GROUPS.find(([k]) => k === key)?.[1] ?? 'Art' };
+  }
   const found = SPORT_GROUPS.find(([key]) => key === category.apparatus);
   return found ? { key: found[0], label: found[1] } : { key: category.apparatus, label: category.apparatus };
 }
