@@ -48,6 +48,7 @@ button:disabled { opacity: .55; cursor: default; }
 .judge-picker label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
 .judge-picker select { min-height: var(--tap); font-size: 17px; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--accent); background: #fff; color: var(--ink); max-width: 100%; }
 .judge-picker.missing select { border-color: var(--bad); }
+.tabs.tournaments button { font-weight: 800; min-height: var(--tap); padding: 8px 18px; border-width: 2px; }
 .tabs.groups button { font-weight: 700; min-height: var(--tap); padding: 8px 18px; }
 .perf-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .perf { width: 100%; justify-content: flex-start; text-align: left; }

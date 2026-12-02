@@ -18,6 +18,25 @@ const read = (key) => { try { return localStorage.getItem(key); } catch { return
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode: not remembered */ } };
 
 export function groupedList({ items, categoryOf, renderItem, storageKey }) {
+  const tournaments = new Map();
+  for (const item of items) {
+    const t = categoryOf(item).tournaments;
+    if (t?.id && !tournaments.has(t.id)) tournaments.set(t.id, t);
+  }
+  if (tournaments.size > 1) {
+    const list = [...tournaments.values()].sort((a, b) => String(b.starts_on ?? '').localeCompare(String(a.starts_on ?? '')) || a.name.localeCompare(b.name, 'uk'));
+    const tKey = `${storageKey}:tournament`;
+    let current = list.find(t => t.id === read(tKey))?.id ?? list[0].id;
+    const root = h('div', {});
+    const draw = () => mount(root,
+      h('div', { class: 'tabs tournaments', role: 'tablist' }, list.map(t => h('button', {
+        type: 'button', role: 'tab', 'aria-selected': String(t.id === current), 'data-tournament': t.id,
+        onclick: () => { current = t.id; write(tKey, current); draw(); },
+      }, t.name))),
+      groupedList({ items: items.filter(i => categoryOf(i).tournaments?.id === current), categoryOf, renderItem, storageKey }));
+    draw();
+    return root;
+  }
   const groups = new Map();
   for (const item of items) {
     const category = categoryOf(item);
