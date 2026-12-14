@@ -5,9 +5,30 @@ import { buildCategories, categoryIndex, toRow } from '../system/summary.js';
 const STORE = 'ng-system';
 const SOURCE = ['https://polecompetition.com', 'https://www.polecompetition.com'];
 const app = document.getElementById('app');
-const st = { data: null, index: new Map(), timing: false, direction: '', progress: '' };
+const st = { data: null, index: new Map(), timing: false, direction: '', category: '', progress: '', link: window.opener, req: 0, waiting: 0 };
 
 try { st.data = JSON.parse(localStorage.getItem(STORE)); } catch { /* nothing saved yet */ }
+if (st.data && !st.data.rows?.every(r => r.cp != null)) st.data = null; // saved by the previous version
+
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st.data)); } catch { /* too big to keep: stays on screen */ } };
+
+// Asks the polecompetition tab for the protocols of these registrations.
+function load(ids) {
+  if (!st.link || st.link.closed) {
+    st.progress = 'Немає звʼязку з polecompetition. Відкрийте його й натисніть закладку «Передати протоколи».';
+    return render();
+  }
+  const req = ++st.req;
+  st.waiting = req;
+  st.progress = 'Читаю протоколи…';
+  for (const origin of SOURCE) st.link.postMessage({ from: 'ng-system', type: 'load', req, ids }, origin);
+  setTimeout(() => {
+    if (st.waiting !== req || st.progress !== 'Читаю протоколи…') return;
+    st.progress = 'polecompetition не відповідає. Перевірте, що його вкладка відкрита, і натисніть там закладку ще раз.';
+    render();
+  }, 15000);
+  render();
+}
 
 const bookmarklet = () => {
   const page = new URL('system.html', location.href).href;
@@ -51,29 +72,34 @@ function table(cat) {
 }
 
 function render() {
-  const rows = (st.data?.rows ?? []);
+  const rows = st.data?.rows ?? [];
   const cats = buildCategories(rows, st.index);
-  const judged = cats.filter(c => c.rows.some(r => r.judged));
-  const directions = [...new Set(judged.map(c => c.name.split(' · ')[0]))];
-  const shown = judged.filter(c => !st.direction || c.name.startsWith(st.direction));
-  const problems = shown.flatMap(c => c.rows.filter(r => r.judged && notes(r).length).map(r => `${c.name} — ${r.athlete}: ${notes(r).join('; ')}`));
-  const technique = judged.filter(c => c.sport).flatMap(c => c.rows.filter(r => r.technical > 0).map(r => ({ ...r, cat: c.name })))
+  const directions = [...new Set(cats.map(c => c.name.split(' · ')[0]))];
+  const current = cats.find(c => c.name === st.category);
+  const technique = cats.filter(c => c.sport).flatMap(c => c.rows.filter(r => r.technical > 0).map(r => ({ ...r, cat: c.name })))
     .sort((a, b) => b.technical - a.technical).slice(0, 10);
-  const button = (value, label) => h('button', { 'aria-selected': String(st.direction === value), onclick: () => { st.direction = value; render(); } }, label);
+  const problems = (current?.rows ?? []).filter(r => r.judged && notes(r).length).map(r => `${r.athlete}: ${notes(r).join('; ')}`);
+  const tab = (on, label, click, extra = {}) => h('button', { 'aria-selected': String(on), onclick: click, ...extra }, label);
+  const open = (c) => { st.category = c.name; load(c.ids); };
 
   mount(app,
     help(),
     st.progress ? h('p', { class: 'locked-note' }, st.progress) : null,
-    st.data ? h('p', { class: 'muted' }, `${st.data.competition} · отримано ${new Date(st.data.at).toLocaleString('uk-UA')} · учасниць із протоколами: ${rows.filter(r => r.elements.length || r.exercises.length).length} з ${rows.length}`) : null,
-    st.data?.failed ? h('p', { class: 'errors' }, `Не вдалося прочитати ${st.data.failed} учасниць. Натисніть закладку ще раз.`) : null,
+    st.data ? h('p', { class: 'muted no-print' }, `${st.data.competition} · оновлено ${new Date(st.data.at).toLocaleString('uk-UA')}`) : null,
     st.data && !st.timing ? h('p', { class: 'muted no-print' }, 'Категорії показані так, як на polecompetition. Щоб обʼєднані категорії були як у таймінгу, ',
       h('a', { href: 'index.html?next=system.html' }, 'увійдіть на платформі'), ' як організатор.') : null,
-    st.data && !judged.length ? h('p', { class: 'card' }, 'На polecompetition ще немає жодного заповненого протоколу.') : null,
-    judged.length ? h('div', { class: 'tabs no-print' }, button('', 'Усі'), directions.map(d => button(d, d)), h('button', { onclick: () => print() }, 'Друк')) : null,
+    directions.length ? h('div', { class: 'tabs no-print' }, directions.map(d => tab(st.direction === d, d, () => { st.direction = d; st.category = ''; render(); }))) : null,
+    st.direction ? h('div', { class: 'cat-list no-print' }, cats.filter(c => c.name.split(' · ')[0] === st.direction)
+      .map(c => tab(c.name === st.category, c.name.slice(st.direction.length + 3) || c.name, () => open(c)))) : null,
+    current ? h('div', { class: 'tabs no-print' },
+      h('button', { class: 'primary', onclick: () => load(current.ids) }, '↻ Оновити цю категорію'),
+      h('button', { onclick: () => print() }, 'Друк')) : null,
     problems.length ? h('details', { class: 'errors', open: true }, h('summary', {}, `Треба перевірити: ${problems.length}`), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
-    technique.length && !st.direction ? h('details', { class: 'card' }, h('summary', {}, 'Найвища техніка (для нагород)'),
-      h('ol', {}, technique.map(r => h('li', {}, `${r.athlete} — ${fmt(r.technical)} · ${r.cat}`)))) : null,
-    shown.map(table));
+    current ? table(current) : st.data ? h('p', { class: 'card' }, 'Оберіть напрям, а потім категорію, яка зараз судиться.') : null,
+    st.data && cats.some(c => c.sport) ? h('details', { class: 'card no-print', open: st.showTechnique, ontoggle: (e) => { st.showTechnique = e.target.open; } },
+      h('summary', {}, 'Найвища техніка (для нагород)'),
+      h('p', {}, h('button', { onclick: () => { st.showTechnique = true; load(cats.filter(c => c.sport).flatMap(c => c.ids)); } }, 'Порахувати по всіх спортивних категоріях')),
+      technique.length ? h('ol', {}, technique.map(r => h('li', {}, `${r.athlete} — ${fmt(r.technical)} · ${r.cat}`))) : h('p', { class: 'muted' }, 'Ще немає балів за техніку.')) : null);
 }
 
 // Organiser signed in on this platform: take the categories from the timing.
@@ -103,15 +129,31 @@ async function loadTiming() {
 addEventListener('message', (e) => {
   if (!SOURCE.includes(e.origin) || e.data?.from !== 'ng-collect') return;
   const msg = e.data;
+  st.link = e.source ?? st.link;
   if (msg.type === 'progress') st.progress = `Читаю протоколи: ${msg.done} з ${msg.total}…`;
   if (msg.type === 'error') st.progress = msg.message;
-  if (msg.type === 'data') {
-    e.source?.postMessage({ from: 'ng-system' }, e.origin);
-    if (st.data?.at === msg.at) return;
+  if (msg.type === 'list') {
+    e.source?.postMessage({ from: 'ng-system', type: 'list-ack' }, e.origin);
+    if (st.listAt === msg.at) return;
+    st.listAt = msg.at;
     st.progress = '';
-    st.data = { competition: msg.competition, at: msg.at, failed: msg.failed, rows: msg.items.map(toRow) };
-    try { localStorage.setItem(STORE, JSON.stringify(st.data)); } catch { /* too big to keep: stays on screen */ }
+    st.data = { competition: msg.competition, at: msg.at, rows: msg.items.map(item => toRow({ item })) };
+    save();
     loadTiming();
+    const current = buildCategories(st.data.rows, st.index).find(c => c.name === st.category);
+    if (current) return load(current.ids);
+  }
+  if (msg.type === 'details' && st.data) {
+    const got = new Map(msg.items.map(x => [x.cp, x.details]));
+    st.data.rows = st.data.rows.map(row => {
+      if (!got.has(row.cp)) return row;
+      const { elements, exercises } = toRow({ item: {}, details: got.get(row.cp) });
+      return { ...row, elements, exercises };
+    });
+    st.data.at = msg.at;
+    st.progress = msg.failed ? `Не вдалося прочитати ${msg.failed} учасниць. Натисніть «Оновити».` : '';
+    st.waiting = 0;
+    save();
   }
   render();
 });

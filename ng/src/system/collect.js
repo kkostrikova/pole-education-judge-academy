@@ -3,7 +3,7 @@
 // sign-in token never leaves polecompetition.
 (async () => {
   const target = new URL('../../system.html', document.currentScript.src);
-  const win = window.__ngWin;
+  let win = window.__ngWin;
   const send = (msg) => win?.postMessage({ from: 'ng-collect', ...msg }, target.origin);
   try {
     if (location.hostname !== 'polecompetition.com') throw new Error('Відкрийте polecompetition.com і натисніть закладку там.');
@@ -21,32 +21,42 @@
     const stored = String(localStorage.getItem('competitionJudgment_selectedCompetition') ?? '').match(/\d+/)?.[0];
     const competition = competitions.find((c) => String(c.id) === stored) ?? competitions.at(-1);
     if (!competition) throw new Error('Змагань не знайдено.');
-
     const list = asList(await get('draw-result/competition/' + competition.id));
-    const items = [];
-    let done = 0;
-    let failed = 0;
-    let next = 0;
-    const worker = async () => {
-      while (next < list.length) {
-        const item = list[next++];
-        try {
-          const details = await get('draw-judgement-result/participation/' + item.competitionParticipationId);
-          items.push({ item, details });
-        } catch { failed++; }
-        if (++done % 20 === 0) send({ type: 'progress', done, total: list.length });
-      }
-    };
-    await Promise.all(Array.from({ length: 6 }, worker));
 
-    const payload = { type: 'data', competition: competition.name ?? competition.title ?? '', at: new Date().toISOString(), failed, items };
+    // Protocols are read only for what the page asks for: the category being judged.
+    const load = async (req, ids) => {
+      const items = [];
+      let done = 0;
+      let failed = 0;
+      let next = 0;
+      const worker = async () => {
+        while (next < ids.length) {
+          const cp = ids[next++];
+          try {
+            items.push({ cp, details: await get('draw-judgement-result/participation/' + cp) });
+          } catch { failed++; }
+          if (++done % 20 === 0) send({ type: 'progress', done, total: ids.length });
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, worker));
+      send({ type: 'details', req, at: new Date().toISOString(), failed, items });
+    };
+
+    let listed = false;
+    const onMessage = (e) => {
+      if (e.origin !== target.origin || e.data?.from !== 'ng-system') return;
+      if (e.source) win = e.source;
+      if (e.data.type === 'list-ack') listed = true;
+      if (e.data.type === 'load' && Array.isArray(e.data.ids)) load(e.data.req, e.data.ids.filter(Number.isInteger));
+    };
+    window.__ngStop?.();
+    addEventListener('message', onMessage);
+    window.__ngStop = () => removeEventListener('message', onMessage);
+
+    const payload = { type: 'list', competition: competition.name ?? competition.title ?? '', at: new Date().toISOString(), items: list };
     // The page may still be loading: repeat until it confirms.
-    let received = false;
-    const onAck = (e) => { if (e.origin === target.origin && e.data?.from === 'ng-system') received = true; };
-    addEventListener('message', onAck);
-    for (let i = 0; i < 60 && !received; i++) { send(payload); await new Promise((r) => setTimeout(r, 1000)); }
-    removeEventListener('message', onAck);
-    if (!received) alert('Вкладка «Системник» не відповіла. Натисніть закладку ще раз.');
+    for (let i = 0; i < 60 && !listed; i++) { send(payload); await new Promise((r) => setTimeout(r, 1000)); }
+    if (!listed) alert('Вкладка «Системник» не відповіла. Натисніть закладку ще раз.');
   } catch (e) {
     send({ type: 'error', message: e.message });
     alert(e.message);
