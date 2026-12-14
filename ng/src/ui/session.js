@@ -54,6 +54,7 @@ export async function showNav(api, email, current, doc = document) {
     Boolean(person) && ['judge', 'judge.html', 'Судити'],
     (admin || seats.some(s => s.panel === 'head') || claims.some(c => c.panel === 'head')) && ['head', 'head.html', 'Head Judge'],
     admin && ['admin', 'admin.html', 'Організатор'],
+    admin && ['system', 'system.html', 'Системник'],
   ].filter(Boolean);
   if (!bar || sections.length < 2) return;
   bar.append(h('nav', { class: 'mainnav', 'aria-label': 'Розділи' },
