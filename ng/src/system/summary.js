@@ -65,9 +65,10 @@ export function buildCategories(rows, index = new Map()) {
   for (const row of rows) {
     const hit = index.get(`${direction(row.trend)}|${nameKey(row.athlete)}`);
     const name = hit?.name ?? [direction(row.trend), row.age, row.level, /duo|дует|пар|груп/i.test(row.discipline ?? '') ? row.discipline : ''].filter(Boolean).join(' · ');
-    if (!cats.has(name)) cats.set(name, { name, order: hit?.order ?? 10000, entries: new Map() });
+    if (!cats.has(name)) cats.set(name, { name, order: hit?.order ?? 10000, entries: new Map(), ids: [] });
     const entry = hit?.entry ?? row.athlete;
     const merged = cats.get(name).entries.get(entry);
+    if (row.cp != null) cats.get(name).ids.push(row.cp);
     // A duet or group is registered once per person: join their protocols into one line.
     if (merged) {
       merged.elements = [...merged.elements, ...row.elements];
@@ -88,7 +89,7 @@ export function buildCategories(rows, index = new Map()) {
       topTechnique: r.sport && best > 0 && r.technical === best,
     }));
     const complete = placed.every(r => r.judged && !r.zeros.length && !r.missing.length && !r.doubled.length && !r.fewJudges);
-    return { name: c.name, sport: placed[0].sport, complete, rows: placed };
+    return { name: c.name, sport: placed[0].sport, complete, ids: c.ids, rows: placed };
   });
 }
 
@@ -97,7 +98,8 @@ export function toRow({ item, details }) {
   const p = item.participation ?? {};
   const full = (x) => [x?.firstName, x?.lastName].filter(Boolean).join(' ');
   return {
-    athlete: full(p.Athlete),
+    cp: item.competitionParticipationId,
+    athlete: full(p.Athlete).replace(/\s+/g, ' ').trim(),
     order: item.performanceOrder ?? 0,
     trend: p.AthleteTrend?.trends ?? '',
     age: p.AthleteAge?.age ?? '',
