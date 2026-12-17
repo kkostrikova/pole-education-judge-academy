@@ -127,14 +127,17 @@ const AWARDS = [
 ];
 
 export function oscars(categories, count = { 0: 5, 1: 5 }) {
-  return AWARDS.map(([title, sport, value]) => ({
-    title,
-    groups: GROUPS.map(([label, level], g) => {
-      const pool = categories.filter(c => c.sport === sport && level.test(c.name))
+  const apparatus = (c) => c.name.split(' · ')[0];
+  return AWARDS.map(([title, sport, value]) => {
+    // Sport awards are given per apparatus; the art award is one list for all art categories.
+    const scopes = sport ? [...new Set(categories.filter(c => c.sport).map(apparatus))].sort((a, b) => a.localeCompare(b, 'uk')) : [''];
+    const groups = scopes.flatMap((scope) => GROUPS.map(([label, level], g) => {
+      const pool = categories.filter(c => c.sport === sport && level.test(c.name) && (!sport || apparatus(c) === scope))
         .flatMap(c => c.rows.map(r => ({ athlete: r.athlete, category: c.name, value: value(r) })))
         .filter(x => x.value != null && (title !== 'Найкраща техніка' || x.value > 0))
         .sort((a, b) => b.value - a.value || a.athlete.localeCompare(b.athlete, 'uk'));
-      return { label, winners: pool.slice(0, count[g] ?? 5), total: pool.length };
-    }),
-  }));
+      return { label: scope ? `${scope}: ${label}` : label, winners: pool.slice(0, count[g] ?? 5), total: pool.length };
+    }));
+    return { title, groups };
+  });
 }
