@@ -116,3 +116,25 @@ export function toRow({ item, details }) {
     exercises: (details?.exerciseProtocols ?? []).map((x) => ({ result: Number(x.result) || 0 })),
   };
 }
+
+// Oscar nominations: best technique, artistry (art categories) and cleanest performance,
+// each picked separately among beginners/amateurs and among the three senior levels.
+const GROUPS = [['Дебют і Аматор', /дебют|аматор/i], ['Напівпрофі, Профі і Еліт', /проф|еліт/i]];
+const AWARDS = [
+  ['Найкраща техніка', true, (r) => (r.judged && !r.missing.includes('техніка') ? r.technical : null)],
+  ['Найкращий артистизм', false, (r) => (r.judged && r.judges.length ? r.art : null)],
+  ['Найчистіший номер', true, (r) => (r.judged && !r.missing.includes('чистота і штрафи') ? r.clean : null)],
+];
+
+export function oscars(categories, count = { 0: 5, 1: 5 }) {
+  return AWARDS.map(([title, sport, value]) => ({
+    title,
+    groups: GROUPS.map(([label, level], g) => {
+      const pool = categories.filter(c => c.sport === sport && level.test(c.name))
+        .flatMap(c => c.rows.map(r => ({ athlete: r.athlete, category: c.name, value: value(r) })))
+        .filter(x => x.value != null && (title !== 'Найкраща техніка' || x.value > 0))
+        .sort((a, b) => b.value - a.value || a.athlete.localeCompare(b.athlete, 'uk'));
+      return { label, winners: pool.slice(0, count[g] ?? 5), total: pool.length };
+    }),
+  }));
+}

@@ -1,11 +1,11 @@
 // "Системник": shows what the coordinator's bookmark collected on polecompetition.com.
 import { h, mount, fmt, toast } from './dom.js';
-import { buildCategories, categoryIndex, toRow } from '../system/summary.js';
+import { buildCategories, categoryIndex, oscars, toRow } from '../system/summary.js';
 
 const STORE = 'ng-system';
 const SOURCE = ['https://polecompetition.com', 'https://www.polecompetition.com'];
 const app = document.getElementById('app');
-const st = { data: null, index: new Map(), timing: false, direction: '', category: '', progress: '', link: window.opener, req: 0, waiting: 0 };
+const st = { data: null, index: new Map(), timing: false, direction: '', category: '', mode: 'categories', top: 5, progress: '', link: window.opener, req: 0, waiting: 0 };
 
 try { st.data = JSON.parse(localStorage.getItem(STORE)); } catch { /* nothing saved yet */ }
 if (st.data && !st.data.rows?.every(r => r.cp != null)) st.data = null; // saved by the previous version
@@ -71,16 +71,34 @@ function table(cat) {
         h('td', {}, notes(r).map(t => h('div', { class: r.judged ? 'warn' : 'muted' }, t)))))))));
 }
 
+function oscarView(cats) {
+  const loaded = cats.reduce((n, c) => n + c.rows.filter(r => r.judged).length, 0);
+  const top = { 0: st.top, 1: st.top };
+  return h('div', { class: 'page-section' },
+    h('p', { class: 'card no-print' }, 'Оскар рахується по всіх категоріях, тому спершу треба прочитати їх усі. Це довго, робіть наприкінці. ',
+      h('button', { class: 'primary', onclick: () => load(cats.flatMap(c => c.ids)) }, 'Прочитати всі категорії'),
+      ' Показувати по ',
+      h('select', { onchange: (e) => { st.top = Number(e.target.value); render(); } }, [5, 6].map(n => h('option', { value: n, selected: n === st.top }, n))),
+      ' у групі. ', h('button', { onclick: () => print() }, 'Друк')),
+    h('p', { class: 'muted no-print' }, `Прочитано протоколів: ${loaded}.`),
+    oscars(cats, top).map(a => h('section', { class: 'card' }, h('h2', {}, a.title),
+      a.groups.map(g => h('div', {}, h('h3', {}, `${g.label} (учасниць у розрахунку: ${g.total})`),
+        g.winners.length ? h('ol', {}, g.winners.map(w => h('li', {}, `${w.athlete} — ${fmt(w.value)} · ${w.category}`))) : h('p', { class: 'muted' }, 'Ще немає балів.'))))));
+}
+
 function render() {
   const rows = st.data?.rows ?? [];
   const cats = buildCategories(rows, st.index);
   const directions = [...new Set(cats.map(c => c.name.split(' · ')[0]))];
   const current = cats.find(c => c.name === st.category);
-  const technique = cats.filter(c => c.sport).flatMap(c => c.rows.filter(r => r.technical > 0).map(r => ({ ...r, cat: c.name })))
-    .sort((a, b) => b.technical - a.technical).slice(0, 10);
   const problems = (current?.rows ?? []).filter(r => r.judged && notes(r).length).map(r => `${r.athlete}: ${notes(r).join('; ')}`);
   const tab = (on, label, click, extra = {}) => h('button', { 'aria-selected': String(on), onclick: click, ...extra }, label);
   const open = (c) => { st.category = c.name; load(c.ids); };
+
+  const modes = st.data ? h('div', { class: 'tabs no-print' },
+    tab(st.mode === 'categories', 'Категорії', () => { st.mode = 'categories'; render(); }),
+    tab(st.mode === 'oscar', 'Оскар', () => { st.mode = 'oscar'; render(); })) : null;
+  if (st.mode === 'oscar' && st.data) return mount(app, help(), st.progress ? h('p', { class: 'locked-note' }, st.progress) : null, modes, oscarView(cats));
 
   mount(app,
     help(),
@@ -88,6 +106,7 @@ function render() {
     st.data ? h('p', { class: 'muted no-print' }, `${st.data.competition} · оновлено ${new Date(st.data.at).toLocaleString('uk-UA')}`) : null,
     st.data && !st.timing ? h('p', { class: 'muted no-print' }, 'Категорії показані так, як на polecompetition. Щоб обʼєднані категорії були як у таймінгу, ',
       h('a', { href: 'index.html?next=system.html' }, 'увійдіть на платформі'), ' як організатор.') : null,
+    modes,
     directions.length ? h('div', { class: 'tabs no-print' }, directions.map(d => tab(st.direction === d, d, () => { st.direction = d; st.category = ''; render(); }))) : null,
     st.direction ? h('div', { class: 'cat-list no-print' }, cats.filter(c => c.name.split(' · ')[0] === st.direction)
       .map(c => tab(c.name === st.category, c.name.slice(st.direction.length + 3) || c.name, () => open(c)))) : null,
@@ -96,10 +115,7 @@ function render() {
       h('button', { onclick: () => print() }, 'Друк')) : null,
     problems.length ? h('details', { class: 'errors', open: true }, h('summary', {}, `Треба перевірити: ${problems.length}`), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
     current ? table(current) : st.data ? h('p', { class: 'card' }, 'Оберіть напрям, а потім категорію, яка зараз судиться.') : null,
-    st.data && cats.some(c => c.sport) ? h('details', { class: 'card no-print', open: st.showTechnique, ontoggle: (e) => { st.showTechnique = e.target.open; } },
-      h('summary', {}, 'Найвища техніка (для нагород)'),
-      h('p', {}, h('button', { onclick: () => { st.showTechnique = true; load(cats.filter(c => c.sport).flatMap(c => c.ids)); } }, 'Порахувати по всіх спортивних категоріях')),
-      technique.length ? h('ol', {}, technique.map(r => h('li', {}, `${r.athlete} — ${fmt(r.technical)} · ${r.cat}`))) : h('p', { class: 'muted' }, 'Ще немає балів за техніку.')) : null);
+    null);
 }
 
 // Organiser signed in on this platform: take the categories from the timing.
