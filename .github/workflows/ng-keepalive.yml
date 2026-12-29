@@ -1,0 +1,31 @@
+name: New Generation Supabase Keepalive
+
+on:
+  schedule:
+    # One small database request per day (UTC), so the free project is never paused for inactivity.
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Keep New Generation Supabase project active
+        env:
+          SUPABASE_URL: https://qwreijjzunplkuyevxyv.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_G99NaEmjqYTIhQ8aUwfbWQ_wuirJqNe
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error \
+            --request POST \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            "$SUPABASE_URL/rest/v1/rpc/ng_keepalive")"
+
+          echo "$response" | jq -e '.ok == true' >/dev/null
+          echo "Supabase keepalive succeeded."
